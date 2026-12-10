@@ -1,0 +1,33 @@
+name: Deploy SMO - Secure
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: prod # Requires manual approval
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # pinned to SHA
+
+      - name: Configure AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196e088d084b5fc20a
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/smo-migration-role
+          aws-region: us-east-1
+
+      - name: Scan Terraform
+        run: |
+          checkov -d terraform/secure/
+          semgrep --config auto terraform/
+
+      - name: Terraform Apply
+        run: |
+          terraform init
+          terraform plan
+          terraform apply -auto-approve=false
